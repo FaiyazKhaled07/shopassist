@@ -1,0 +1,16 @@
+# Virtual environment
+.venv/
+
+# Secrets — NEVER commit
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Generated data (we'll recreate these with scripts)
+*.db
+chroma_db/
+
+# Tools
+.pytest_cache/
