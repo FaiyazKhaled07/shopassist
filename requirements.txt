@@ -1,0 +1,7 @@
+# LLM framework
+langchain==1.7.0
+langchain-core==1.9.5
+langchain-groq==1.2.1
+
+# Config
+python-dotenv==1.2.4
