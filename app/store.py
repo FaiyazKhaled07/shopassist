@@ -162,6 +162,17 @@ def record_refund_decision(order_id: int, reason: str, approved: bool,
         "review_note": review_note,
     }
 
+def list_refund_requests(limit: int = 50) -> list[dict]:
+    """Return the most recent refund decisions (the audit trail)."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT r.*, o.product_name FROM refund_requests r "
+            "JOIN orders o ON o.order_id = r.order_id "
+            "ORDER BY r.refund_id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
 
 if __name__ == "__main__":
     print("get_order(1044):", get_order(1044), "\n")
