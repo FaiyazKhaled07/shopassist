@@ -1,0 +1,72 @@
+"""
+Tools the agent (LLM) can call.
+
+Each tool is a normal Python function wrapped with @tool.
+The LLM reads the function NAME, the DOCSTRING and the ARGUMENT TYPES
+to decide when and how to call it, so the docstrings are written for the LLM.
+
+Quick test (no LLM needed):
+    python -m app.tools
+"""
+
+from langchain_core.tools import tool
+
+from app import store
+from app.rag import search_policies
+
+
+@tool
+def lookup_order(order_id: int) -> dict:
+    """Look up a ShopNest order by its order ID (a number like 1042).
+    Returns product, category, price, payment method, status
+    (processing, shipped, delivered or cancelled), order date and delivery date."""
+    return store.get_order(order_id)
+
+
+@tool
+def check_refund_eligibility(order_id: int, reason: str) -> dict:
+    """Check whether an order can be returned and refunded under ShopNest policy.
+    reason must be exactly one of: "damaged", "wrong_item", "change_of_mind".
+    Always call this before creating a refund request.
+    Returns eligible (true/false), the refund amount in BDT if eligible,
+    and an explanation."""
+    return store.check_return_eligibility(order_id, reason)
+
+
+@tool
+def create_refund_request(order_id: int, reason: str) -> dict:
+    """Create a refund request for an order. It will be sent to a human
+    support agent for approval; it does NOT pay the customer immediately.
+    reason must be exactly one of: "damaged", "wrong_item", "change_of_mind".
+    Only call this after check_refund_eligibility says the order is eligible
+    and the customer has asked for a refund."""
+    return store.create_refund_request(order_id, reason)
+
+
+@tool
+def search_policy_documents(query: str) -> list[dict]:
+    """Search ShopNest's policy documents (returns, refunds, delivery,
+    payments, cancellations, support hours). Use this for any question
+    about store rules. Returns the most relevant policy sections."""
+    return [
+        {"section": hit["section"], "text": hit["text"]}
+        for hit in search_policies(query, k=3)
+    ]
+
+
+ALL_TOOLS = [lookup_order, check_refund_eligibility, create_refund_request, search_policy_documents]
+
+
+if __name__ == "__main__":
+    for t in ALL_TOOLS:
+        print(f"Tool: {t.name}")
+        print(f"  Arguments the LLM must provide: {list(t.args)}")
+    print()
+    print("lookup_order(1044) ->", lookup_order.invoke({"order_id": 1044}))
+    print()
+    print("check_refund_eligibility(1043, damaged) ->",
+          check_refund_eligibility.invoke({"order_id": 1043, "reason": "damaged"}))
+    print()
+    print("search_policy_documents('cancel my order') ->")
+    for hit in search_policy_documents.invoke({"query": "cancel my order"}):
+        print("   ", hit["section"])
