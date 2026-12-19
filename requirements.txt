@@ -24,3 +24,7 @@ langsmith==0.18.0
 # API
 fastapi==0.168.3
 uvicorn==0.58.0
+
+# UI
+streamlit==1.68.0
+markdown==3.11.4
