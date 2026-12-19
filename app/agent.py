@@ -30,12 +30,11 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import Command, interrupt
 
 from app import store
-from app.tools import ALL_TOOLS
+from app.tools import ALL_TOOLS, create_refund_request
 
 load_dotenv()
 
 APPROVAL_TOOL = "create_refund_request"
-TOOLS_BY_NAME = {t.name: t for t in ALL_TOOLS}
 
 SYSTEM_PROMPT = """You are ShopAssist, the customer support assistant for ShopNest,
 an online store in Bangladesh. Today's date is {today}.
@@ -60,7 +59,21 @@ How to work:
 - When a refund is rejected or not eligible, explain the reason. If the customer needs
   more help, give the support contact from the policy: support@shopnest.example,
   every day 9 AM to 9 PM (Bangladesh time).
+- Prices are in BDT. Be friendly, clear and brief.
 """
+
+
+def build_tools() -> list:
+    """
+    Choose where the read-only tools come from (set TOOL_SOURCE in .env):
+    - "local": call the Python functions directly (default)
+    - "mcp":   discover and call them through the MCP server
+    The refund tool always stays local, behind human approval.
+    """
+    if os.getenv("TOOL_SOURCE", "local").lower() == "mcp":
+        from app.mcp_client import load_mcp_tools
+        return load_mcp_tools() + [create_refund_request]
+    return ALL_TOOLS
 
 
 def build_llm():
@@ -79,51 +92,58 @@ def route_after_agent(state: MessagesState) -> str:
     return "tools"
 
 
-def human_approval_node(state: MessagesState):
-    """
-    Handle the LLM's tool calls when one of them is a refund.
-    Refunds pause for a human decision; other tools run normally.
+def make_human_approval_node(tools_by_name: dict):
+    """Create the human_approval node (it needs to know the available tools)."""
 
-    Note: when the graph resumes, LangGraph re-runs this node from the top,
-    so nothing before interrupt() may write to the database.
-    """
-    results = []
-    for call in state["messages"][-1].tool_calls:
-        args = call["args"]
-        if call["name"] != APPROVAL_TOOL:
-            output = TOOLS_BY_NAME[call["name"]].invoke(args)
-        else:
-            eligibility = store.check_return_eligibility(args["order_id"], args["reason"])
-            if not eligibility["eligible"]:
-                # No human needed: the rules already say no.
-                output = {"status": "not_submitted", "explanation": eligibility["explanation"]}
+    def human_approval_node(state: MessagesState):
+        """
+        Handle the LLM's tool calls when one of them is a refund.
+        Refunds pause for a human decision; other tools run normally.
+
+        Note: when the graph resumes, LangGraph re-runs this node from the top,
+        so nothing before interrupt() may write to the database.
+        """
+        results = []
+        for call in state["messages"][-1].tool_calls:
+            args = call["args"]
+            if call["name"] != APPROVAL_TOOL:
+                output = tools_by_name[call["name"]].invoke(args)
             else:
-                order = store.get_order(args["order_id"])
-                # ---- PAUSE HERE until a human decides ----
-                decision = interrupt({
-                    "type": "refund_approval",
-                    "order_id": args["order_id"],
-                    "product": order["product_name"],
-                    "customer": order["customer_name"],
-                    "reason": args["reason"],
-                    "amount_bdt": eligibility["refund_amount_bdt"],
-                    "payment_method": eligibility["payment_method"],
-                })
-                output = store.record_refund_decision(
-                    order_id=args["order_id"],
-                    reason=args["reason"],
-                    approved=bool(decision.get("approved")),
-                    reviewed_by=decision.get("reviewer", "support_agent"),
-                    review_note=decision.get("note", ""),
-                )
-        results.append(ToolMessage(content=str(output), tool_call_id=call["id"], name=call["name"]))
-    return {"messages": results}
+                eligibility = store.check_return_eligibility(args["order_id"], args["reason"])
+                if not eligibility["eligible"]:
+                    # No human needed: the rules already say no.
+                    output = {"status": "not_submitted", "explanation": eligibility["explanation"]}
+                else:
+                    order = store.get_order(args["order_id"])
+                    # ---- PAUSE HERE until a human decides ----
+                    decision = interrupt({
+                        "type": "refund_approval",
+                        "order_id": args["order_id"],
+                        "product": order["product_name"],
+                        "customer": order["customer_name"],
+                        "reason": args["reason"],
+                        "amount_bdt": eligibility["refund_amount_bdt"],
+                        "payment_method": eligibility["payment_method"],
+                    })
+                    output = store.record_refund_decision(
+                        order_id=args["order_id"],
+                        reason=args["reason"],
+                        approved=bool(decision.get("approved")),
+                        reviewed_by=decision.get("reviewer", "support_agent"),
+                        review_note=decision.get("note", ""),
+                    )
+            results.append(ToolMessage(content=str(output), tool_call_id=call["id"], name=call["name"]))
+        return {"messages": results}
+
+    return human_approval_node
 
 
-def build_graph(llm=None, checkpointer=None):
-    """Create the LangGraph agent. llm/checkpointer can be swapped (e.g. for tests)."""
+def build_graph(llm=None, checkpointer=None, tools=None):
+    """Create the LangGraph agent. llm/checkpointer/tools can be swapped (e.g. for tests)."""
     llm = llm or build_llm()
-    llm_with_tools = llm.bind_tools(ALL_TOOLS)
+    tools = tools or build_tools()
+    tools_by_name = {t.name: t for t in tools}
+    llm_with_tools = llm.bind_tools(tools)
 
     def agent_node(state: MessagesState):
         system = SystemMessage(SYSTEM_PROMPT.format(today=date.today().isoformat()))
@@ -132,8 +152,8 @@ def build_graph(llm=None, checkpointer=None):
 
     graph = StateGraph(MessagesState)
     graph.add_node("agent", agent_node)
-    graph.add_node("tools", ToolNode(ALL_TOOLS))
-    graph.add_node("human_approval", human_approval_node)
+    graph.add_node("tools", ToolNode(tools))
+    graph.add_node("human_approval", make_human_approval_node(tools_by_name))
 
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", route_after_agent, ["tools", "human_approval", END])
@@ -186,6 +206,7 @@ def resume_with_decision(app, thread_id: str, approved: bool, note: str = "",
 if __name__ == "__main__":
     app = build_graph()
     thread_id = "terminal-chat-1"
+    print(f"Tool source: {os.getenv('TOOL_SOURCE', 'local')}")
     print("ShopAssist is ready. Type your message (or 'quit' to exit).\n")
     while True:
         user_message = input("You: ").strip()
