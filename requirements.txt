@@ -2,6 +2,7 @@
 langchain==1.7.0
 langchain-core==1.9.5
 langchain-groq==1.2.1
+langgraph==1.3.5
 
 # RAG: vector database, embeddings, text splitting
 langchain-chroma==1.2.0
