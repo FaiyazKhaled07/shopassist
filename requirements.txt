@@ -14,3 +14,6 @@ torch==2.16.0
 
 # Config
 python-dotenv==1.2.4
+
+# Observability
+langsmith==0.18.0

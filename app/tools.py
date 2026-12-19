@@ -15,12 +15,34 @@ from app import store
 from app.rag import search_policies
 
 
+
 @tool
 def lookup_order(order_id: int) -> dict:
     """Look up a ShopNest order by its order ID (a number like 1042).
     Returns product, category, price, payment method, status
-    (processing, shipped, delivered or cancelled), order date and delivery date."""
-    return store.get_order(order_id)
+    (processing, shipped, delivered or cancelled) and dates."""
+    order = store.get_order(order_id)
+    if not order["found"]:
+        return order
+    # Reshape the raw database row so the LLM cannot misread it:
+    # clear field names, and say explicitly what we do NOT know.
+    in_dhaka = order["delivery_city"] == "Dhaka"
+    return {
+        "order_id": order["order_id"],
+        "customer_name": order["customer_name"],
+        "product_name": order["product_name"],
+        "category": order["category"],
+        "quantity": order["quantity"],
+        "total_bdt": order["total_bdt"],
+        "payment_method": order["payment_method"],
+        "status": order["status"],
+        "order_placed_on": order["order_date"],
+        "shipped_on": "not recorded",
+        "delivered_on": order["delivery_date"] or "not delivered yet",
+        "delivery_city": order["delivery_city"],
+        "usual_delivery_time": ("2 to 3 days after shipping (inside Dhaka)" if in_dhaka
+                                else "3 to 5 days after shipping (outside Dhaka)"),
+    }
 
 
 @tool
