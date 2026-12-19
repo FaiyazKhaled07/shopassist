@@ -164,11 +164,12 @@ CREATE TABLE refund_requests (
     order_id    INTEGER NOT NULL REFERENCES orders(order_id),
     reason      TEXT NOT NULL,
     amount_bdt  INTEGER NOT NULL,
-    status      TEXT NOT NULL,      -- pending_approval | approved | rejected
-    created_at  TEXT NOT NULL
+    status      TEXT NOT NULL,      -- approved | rejected (decided by a human)
+    created_at  TEXT NOT NULL,
+    reviewed_by TEXT,               -- who approved/rejected it
+    review_note TEXT                -- reason given by the reviewer
 );
 """
-
 
 def main():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)

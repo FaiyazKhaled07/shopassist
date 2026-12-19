@@ -35,12 +35,14 @@ def check_refund_eligibility(order_id: int, reason: str) -> dict:
 
 @tool
 def create_refund_request(order_id: int, reason: str) -> dict:
-    """Create a refund request for an order. It will be sent to a human
-    support agent for approval; it does NOT pay the customer immediately.
+    """Submit a refund for an order. The request is sent to a human support
+    agent, who approves or rejects it; the result tells you their decision.
     reason must be exactly one of: "damaged", "wrong_item", "change_of_mind".
     Only call this after check_refund_eligibility says the order is eligible
     and the customer has asked for a refund."""
-    return store.create_refund_request(order_id, reason)
+    # This body never runs: the agent graph intercepts this tool call,
+    # asks a human for approval, and records the decision (see app/agent.py).
+    raise RuntimeError("create_refund_request must go through human approval")
 
 
 @tool

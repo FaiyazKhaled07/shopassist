@@ -73,7 +73,7 @@ def _delivery_charge(order: dict) -> int:
 def _open_refund(conn, order_id: int):
     return conn.execute(
         "SELECT refund_id, status FROM refund_requests "
-        "WHERE order_id = ? AND status IN ('pending_approval', 'approved')",
+        "WHERE order_id = ? AND status = 'approved'",
         (order_id,),
     ).fetchone()
 
@@ -132,30 +132,34 @@ def check_return_eligibility(order_id: int, reason: str) -> dict:
     }
 
 
-def create_refund_request(order_id: int, reason: str) -> dict:
+def record_refund_decision(order_id: int, reason: str, approved: bool,
+                           reviewed_by: str, review_note: str = "") -> dict:
     """
-    Create a refund request with status 'pending_approval'.
-    This does NOT pay anything: a human must approve it first.
+    Save a human reviewer's decision on a refund.
+    Called ONLY after a human approves or rejects (human-in-the-loop).
+    Both decisions are stored, so there is an audit trail.
     """
     eligibility = check_return_eligibility(order_id, reason)
     if not eligibility["eligible"]:
-        return {"created": False, "explanation": eligibility["explanation"]}
+        return {"recorded": False, "explanation": eligibility["explanation"]}
 
+    status = "approved" if approved else "rejected"
     with _connect() as conn:
         cursor = conn.execute(
-            "INSERT INTO refund_requests (order_id, reason, amount_bdt, status, created_at) "
-            "VALUES (?, ?, ?, 'pending_approval', ?)",
-            (order_id, reason, eligibility["refund_amount_bdt"],
-             datetime.now().isoformat(timespec="seconds")),
+            "INSERT INTO refund_requests "
+            "(order_id, reason, amount_bdt, status, created_at, reviewed_by, review_note) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (order_id, reason, eligibility["refund_amount_bdt"], status,
+             datetime.now().isoformat(timespec="seconds"), reviewed_by, review_note),
         )
         refund_id = cursor.lastrowid
     return {
-        "created": True,
+        "recorded": True,
         "refund_id": refund_id,
         "order_id": order_id,
         "amount_bdt": eligibility["refund_amount_bdt"],
-        "status": "pending_approval",
-        "explanation": "Refund request created. A support team member must approve it before payment.",
+        "status": status,
+        "review_note": review_note,
     }
 
 
@@ -176,5 +180,7 @@ if __name__ == "__main__":
         result = check_return_eligibility(order_id, reason)
         print(f"#{order_id} {reason:<15} eligible={result['eligible']!s:<5} {result['explanation']}")
 
-    print("\ncreate_refund_request(1042, 'damaged'):", create_refund_request(1042, "damaged"))
-    print("Again (should be blocked):", create_refund_request(1042, "damaged"))
+    print("\nApprove refund for 1042:",
+          record_refund_decision(1042, "damaged", approved=True, reviewed_by="test"))
+    print("Again (should be blocked):",
+          record_refund_decision(1042, "damaged", approved=True, reviewed_by="test"))
