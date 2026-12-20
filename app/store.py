@@ -28,6 +28,12 @@ FREE_DELIVERY_THRESHOLD_BDT = 2000
 DELIVERY_CHARGE_DHAKA_BDT = 60
 DELIVERY_CHARGE_OUTSIDE_DHAKA_BDT = 120
 VALID_REASONS = {"damaged", "wrong_item", "change_of_mind"}
+REFUND_TIMELINES = {
+    "bKash": "within 3 business days after approval",
+    "Nagad": "within 3 business days after approval",
+    "Card": "within 7 to 10 business days after approval",
+    "Cash on Delivery": "to the customer's bKash or Nagad number within 3 business days after approval",
+}
 
 
 @contextmanager
@@ -160,6 +166,7 @@ def record_refund_decision(order_id: int, reason: str, approved: bool,
         "amount_bdt": eligibility["refund_amount_bdt"],
         "status": status,
         "review_note": review_note,
+        "refund_timeline": REFUND_TIMELINES.get(eligibility["payment_method"]) if approved else None,
     }
 
 def list_refund_requests(limit: int = 50) -> list[dict]:

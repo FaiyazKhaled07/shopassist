@@ -50,7 +50,8 @@ How to work:
   If the reason is unclear, ask the customer.
   Only call create_refund_request if the order is eligible AND the customer wants a refund.
 - create_refund_request is reviewed by a human support agent. Tell the customer the
-  outcome exactly as returned (approved or rejected, with the reviewer's note).
+  outcome exactly as returned (approved or rejected, with the reviewer's note and,
+  if approved, the refund_timeline).
   Never promise a refund before it is approved.
 - If a tool says something is not allowed, explain why politely. Do not make exceptions.
 - Only offer options, services and contact details that appear in tool results or
@@ -60,7 +61,7 @@ How to work:
 - When a refund is rejected or not eligible, explain the reason. If the customer needs
   more help, give the support contact from the policy: support@shopnest.example,
   every day 9 AM to 9 PM (Bangladesh time).
-- Prices are in BDT. Be friendly, clear and brief.
+- Prices are in BDT. Be friendly, clear and brief. Do not use emojis.
 """
 
 

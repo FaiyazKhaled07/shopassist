@@ -81,7 +81,7 @@ html, body, [class*="st-"], .stMarkdown, button, input, textarea {
   position: relative; background: var(--slip); border: 1px solid var(--rule);
   border-top: 2px dashed var(--rule); padding: 1.1rem 1.25rem 1rem; margin: .4rem 0 .8rem;
 }
-.slip h3 {
+.slip .slip-title {
   font-stretch: 70%; font-weight: 800; font-size: 1.45rem; color: var(--ink);
   margin: 0 0 .7rem; padding: 0;
 }
@@ -103,6 +103,16 @@ html, body, [class*="st-"], .stMarkdown, button, input, textarea {
 .stamp.rejected { color: var(--stamp); }
 
 /* Decision history: a plain ruled register */
+.section-title {
+  font-stretch: 70%; font-weight: 800; font-size: 1.45rem; color: var(--ink);
+  margin: 2rem 0 .5rem;
+}
+table.register, table.register th, table.register td {
+  border-left: none !important; border-right: none !important;
+  border-top: none !important; background: transparent !important;
+}
+table.register td.approved { color: var(--ledger) !important; }
+table.register td.rejected { color: var(--stamp) !important; }
 table.register { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.register th {
   text-align: left; font-stretch: 75%; font-weight: 700; color: var(--ink);
@@ -174,7 +184,7 @@ def slip_html(req: dict, stamp: str | None = None) -> str:
     return f"""
 <div class="slip">
   {stamp_html}
-  <h3>Refund for order {req['order_id']}</h3>
+  <div class="slip-title">Refund for order {req['order_id']}</div>
   <dl>
     <dt>Customer</dt><dd>{html.escape(str(req['customer']))}</dd>
     <dt>Product</dt><dd>{html.escape(str(req['product']))}</dd>
@@ -297,7 +307,7 @@ with desk_tab:
 
     refunds, _ = api("GET", "/refunds")
     if refunds:
-        st.markdown("#### Decision history")
+        st.markdown('<div class="section-title">Decision history</div>', unsafe_allow_html=True)
         rows = "".join(
             f"<tr><td>{r['order_id']}</td><td>{html.escape(r['product_name'])}</td>"
             f"<td>{bdt(r['amount_bdt'])}</td>"
