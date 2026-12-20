@@ -1,0 +1,28 @@
+{
+  "summary": {
+    "model": "openai/gpt-oss-20b",
+    "date": "2026-12-20T17:42:23",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 100.0,
+    "avg_latency_s": 1.21,
+    "avg_tokens": 1791,
+    "avg_llm_calls": 2.0
+  },
+  "cases": [
+    {
+      "id": "unknown_order",
+      "about": "Order that does not exist",
+      "passed": true,
+      "failures": [],
+      "reply": "I’m sorry, but I couldn’t find any order with the ID 9999 in our system. Could you double‑check the number and let me know the correct order ID?",
+      "paused": false,
+      "tools_called": [
+        "lookup_order"
+      ],
+      "llm_calls": 2,
+      "tokens": 1791,
+      "latency_s": 1.21
+    }
+  ]
+}
