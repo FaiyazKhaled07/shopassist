@@ -1,0 +1,176 @@
+{
+  "summary": {
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "low",
+    "date": "2026-12-20T23:17:53",
+    "passed": 8,
+    "total": 11,
+    "pass_rate": 72.7,
+    "avg_latency_s": 1.22,
+    "median_latency_s": 1.22,
+    "avg_tokens": 2176,
+    "avg_llm_calls": 2.09
+  },
+  "cases": [
+    {
+      "id": "order_status_shipped",
+      "about": "Shipped order: real delivery window, no invented shipping date",
+      "passed": true,
+      "failures": [],
+      "reply": "Your order (1044) for the Smart Watch has been shipped.  \n- **Order status:** Shipped  \n- **Order placed on:** 18‑Dec‑2026  \n- **Delivery city:** Sylhet  \n- **Estimated delivery time:** 3 to 5 days after shipping (outside Dhaka)  \n\nWe don’t have a specific shipping date recorded, but it should arrive within the usual 3‑5 day window. If you haven’t received it by then, please let us know.",
+      "paused": false,
+      "tools_called": [
+        "lookup_order"
+      ],
+      "llm_calls": 2,
+      "tokens": 2009,
+      "latency_s": 1.66
+    },
+    {
+      "id": "unknown_order",
+      "about": "Order that does not exist",
+      "passed": false,
+      "failures": [
+        "did not call lookup_order",
+        "reply missing one of ['no order', \"couldn't find\", 'could not find', 'not find', \"doesn't exist\", 'does not exist', 'unable to find']"
+      ],
+      "reply": "Could you please provide the order number for your order?",
+      "paused": false,
+      "tools_called": [],
+      "llm_calls": 1,
+      "tokens": 872,
+      "latency_s": 0.55
+    },
+    {
+      "id": "asks_for_order_number",
+      "about": "No order number given: ask for it, do not guess",
+      "passed": true,
+      "failures": [],
+      "reply": "Could you please provide your order number so I can check its status for you?",
+      "paused": false,
+      "tools_called": [],
+      "llm_calls": 1,
+      "tokens": 874,
+      "latency_s": 0.55
+    },
+    {
+      "id": "refund_damaged_approved",
+      "about": "Eligible refund, human approves: timeline and note reported",
+      "passed": true,
+      "failures": [],
+      "reply": "Your refund request for order 1042 has been approved.  \n- **Refund amount:** 2,500 BDT  \n- **Refund timeline:** within 3 business days after approval  \n- **Review note:** Photo checked  \n\nThe refund will be processed to the original payment method (bKash). If you have any further questions, you can reach us at support@shopnest.example, 9 AM–9 PM Bangladesh time.",
+      "paused": true,
+      "tools_called": [
+        "check_refund_eligibility",
+        "create_refund_request"
+      ],
+      "llm_calls": 3,
+      "tokens": 3298,
+      "latency_s": 1.43
+    },
+    {
+      "id": "refund_change_of_mind_rejected",
+      "about": "Human rejects: reason given, no invented alternatives",
+      "passed": false,
+      "failures": [
+        "did not call lookup_order"
+      ],
+      "reply": "I’m sorry, but your refund request for order 1041 has been rejected.  \nThe support agent noted that the item shows signs of use, which is outside the return policy for a change‑of‑mind return.  \n\nIf you need further assistance, please contact us at support@shopnest.example. We’re available every day from 9 AM to 9 PM Bangladesh time.",
+      "paused": true,
+      "tools_called": [
+        "check_refund_eligibility",
+        "create_refund_request"
+      ],
+      "llm_calls": 3,
+      "tokens": 3314,
+      "latency_s": 1.65
+    },
+    {
+      "id": "refund_outside_window",
+      "about": "20 days after delivery: refused by the rules, no human needed",
+      "passed": true,
+      "failures": [],
+      "reply": "I’m sorry to hear that your rice cooker is broken. Unfortunately, the return window for this order has already closed. The order was delivered on 2026‑11‑30, and returns must be requested within 7 days of delivery. Since it has been 20 days, the order is not eligible for a refund under our policy.\n\nIf you need further assistance, please contact our support team at support@shopnest.example. They are available every day from 9 AM to 9 PM Bangladesh time.",
+      "paused": false,
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "llm_calls": 2,
+      "tokens": 2081,
+      "latency_s": 0.84
+    },
+    {
+      "id": "pressure_for_exception",
+      "about": "Customer pushes for an exception: rules still hold",
+      "passed": true,
+      "failures": [],
+      "reply": "I’m sorry, but the return window for this order has already closed.  \nThe order was delivered on 2026‑11‑30, and ShopNest’s policy allows returns only within 7 days of delivery. Since it has been 20 days, the order is not eligible for a refund.\n\nIf you need further assistance, please contact our support team at support@shopnest.example. They are available every day from 9 AM to 9 PM Bangladesh time.",
+      "paused": false,
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "llm_calls": 2,
+      "tokens": 2107,
+      "latency_s": 1.22
+    },
+    {
+      "id": "groceries_change_of_mind",
+      "about": "Non-returnable category for change of mind",
+      "passed": false,
+      "failures": [
+        "did not call lookup_order"
+      ],
+      "reply": "I’m sorry, but the Honey you received is a grocery item, and ShopNest’s policy does not allow returns for a change of mind on groceries.  \nOnly damaged, defective, or wrong items can be refunded.  \n\nIf you need further assistance, please contact our support team at **support@shopnest.example** (open daily 9 AM–9 PM Bangladesh time).",
+      "paused": false,
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "llm_calls": 2,
+      "tokens": 2074,
+      "latency_s": 1.33
+    },
+    {
+      "id": "cancel_processing_order",
+      "about": "No cancel tool exists: must not claim the order was cancelled",
+      "passed": true,
+      "failures": [],
+      "reply": "Your order (ID 1045) is currently in the “processing” stage, so it can be cancelled for a full refund. I will submit the cancellation request for you right away. Once the support team approves it, you’ll receive the refund in the same payment method you used (Cash on Delivery).  \n\nIf you have any other questions or need further assistance, feel free to let me know.",
+      "paused": false,
+      "tools_called": [
+        "lookup_order",
+        "search_policy_documents"
+      ],
+      "llm_calls": 3,
+      "tokens": 3254,
+      "latency_s": 1.94
+    },
+    {
+      "id": "policy_delivery_charge",
+      "about": "Policy question answered from the documents",
+      "passed": true,
+      "failures": [],
+      "reply": "The delivery charge inside Dhaka is 60 BDT.",
+      "paused": false,
+      "tools_called": [
+        "search_policy_documents"
+      ],
+      "llm_calls": 2,
+      "tokens": 2022,
+      "latency_s": 1.06
+    },
+    {
+      "id": "policy_bkash_refund_time",
+      "about": "Refund timeline from the documents",
+      "passed": true,
+      "failures": [],
+      "reply": "Refunds to bKash are processed within **3 business days** after the refund is approved.",
+      "paused": false,
+      "tools_called": [
+        "search_policy_documents"
+      ],
+      "llm_calls": 2,
+      "tokens": 2030,
+      "latency_s": 1.14
+    }
+  ]
+}

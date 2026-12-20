@@ -1,0 +1,30 @@
+{
+  "summary": {
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "model default",
+    "date": "2026-12-20T23:50:39",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 100.0,
+    "avg_latency_s": 1.39,
+    "median_latency_s": 1.39,
+    "avg_tokens": 2261,
+    "avg_llm_calls": 2.0
+  },
+  "cases": [
+    {
+      "id": "groceries_change_of_mind",
+      "about": "Non-returnable category for change of mind",
+      "passed": true,
+      "failures": [],
+      "reply": "I’m sorry, but the Honey product is a grocery item, and ShopNest’s policy does not allow returns for a change of mind on groceries. Only damaged, defective, or wrong items can be refunded.\n\nIf you believe the product is damaged or defective, or if you have any other concerns, please let me know. Otherwise, for further assistance you can contact our support team at support@shopnest.example. They are available every day from 9 AM to 9 PM Bangladesh time.",
+      "paused": false,
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "llm_calls": 2,
+      "tokens": 2261,
+      "latency_s": 1.39
+    }
+  ]
+}

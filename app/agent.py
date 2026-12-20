@@ -45,10 +45,13 @@ How to work:
   and a delivery date only; do not invent a shipping date.
 - For questions about store rules (returns, refunds, delivery, payments, cancellation),
   use search_policy_documents and answer only from what it returns.
-- For refund or return requests: first use lookup_order, then check_refund_eligibility
-  with the right reason ("damaged", "wrong_item" or "change_of_mind").
+- For refund or return requests: call check_refund_eligibility directly with the right
+  reason ("damaged", "wrong_item" or "change_of_mind"). It already includes the order
+  details, so do not call lookup_order first.
   If the reason is unclear, ask the customer.
-  Only call create_refund_request if the order is eligible AND the customer wants a refund.
+  If the order is eligible and the customer has asked for a refund, call
+  create_refund_request right away; do not ask them to confirm first.
+  Never state a refund timeline that is not in a tool result or policy document.
 - create_refund_request is reviewed by a human support agent. Tell the customer the
   outcome exactly as returned (approved or rejected, with the reviewer's note and,
   if approved, the refund_timeline).
@@ -79,8 +82,12 @@ def build_tools() -> list:
 
 
 def build_llm():
+    """Create the LLM. GROQ_REASONING_EFFORT (low / medium / high) is optional:
+    lower effort means fewer hidden reasoning tokens and faster replies."""
     model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-    return ChatGroq(model=model_name, temperature=0)
+    effort = os.getenv("GROQ_REASONING_EFFORT")
+    extra = {"reasoning_effort": effort} if effort else {}
+    return ChatGroq(model=model_name, temperature=0, max_retries=6, **extra)
 
 
 def route_after_agent(state: MessagesState) -> str:
@@ -206,6 +213,8 @@ def resume_with_decision(app, thread_id: str, approved: bool, note: str = "",
 
 
 if __name__ == "__main__":
+    from app.rag import get_embeddings
+    get_embeddings()  # load the embedding model now, not during the first question
     app = build_graph()
     thread_id = "terminal-chat-1"
     print(f"Tool source: {os.getenv('TOOL_SOURCE', 'local')}")

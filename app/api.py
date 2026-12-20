@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from app import store
 from app.agent import build_graph, resume_with_decision, send_message
+from app.rag import get_embeddings
 
 # Shared state for this server process
 agent_app = None
@@ -32,6 +33,7 @@ pending_approvals: dict[str, dict] = {}  # thread_id -> approval request waiting
 async def lifespan(_: FastAPI):
     """Build the agent once when the server starts (loading it per request would be slow)."""
     global agent_app
+    get_embeddings()  # load the embedding model now, not during the first customer question
     agent_app = build_graph()
     yield
 

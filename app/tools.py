@@ -16,16 +16,9 @@ from app.rag import search_policies
 
 
 
-@tool
-def lookup_order(order_id: int) -> dict:
-    """Look up a ShopNest order by its order ID (a number like 1042).
-    Returns product, category, price, payment method, status
-    (processing, shipped, delivered or cancelled) and dates."""
-    order = store.get_order(order_id)
-    if not order["found"]:
-        return order
-    # Reshape the raw database row so the LLM cannot misread it:
-    # clear field names, and say explicitly what we do NOT know.
+def _order_summary(order: dict) -> dict:
+    """Reshape a raw database row so the LLM cannot misread it:
+    clear field names, and say explicitly what we do NOT know."""
     in_dhaka = order["delivery_city"] == "Dhaka"
     return {
         "order_id": order["order_id"],
@@ -46,13 +39,29 @@ def lookup_order(order_id: int) -> dict:
 
 
 @tool
+def lookup_order(order_id: int) -> dict:
+    """Look up a ShopNest order by its order ID (a number like 1042).
+    Returns product, category, price, payment method, status
+    (processing, shipped, delivered or cancelled) and dates."""
+    order = store.get_order(order_id)
+    if not order["found"]:
+        return order
+    return _order_summary(order)
+
+
+@tool
 def check_refund_eligibility(order_id: int, reason: str) -> dict:
     """Check whether an order can be returned and refunded under ShopNest policy.
     reason must be exactly one of: "damaged", "wrong_item", "change_of_mind".
     Always call this before creating a refund request.
+    Also returns the order details, so you do NOT need lookup_order first.
     Returns eligible (true/false), the refund amount in BDT if eligible,
-    and an explanation."""
-    return store.check_return_eligibility(order_id, reason)
+    an explanation, and the order."""
+    result = store.check_return_eligibility(order_id, reason)
+    order = store.get_order(order_id)
+    if order["found"]:
+        result = {**result, "order": _order_summary(order)}
+    return result
 
 
 @tool

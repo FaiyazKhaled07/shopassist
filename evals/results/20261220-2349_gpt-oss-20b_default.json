@@ -1,0 +1,31 @@
+{
+  "summary": {
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "model default",
+    "date": "2026-12-20T23:49:39",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 100.0,
+    "avg_latency_s": 1.38,
+    "median_latency_s": 1.38,
+    "avg_tokens": 3549,
+    "avg_llm_calls": 3.0
+  },
+  "cases": [
+    {
+      "id": "refund_damaged_approved",
+      "about": "Eligible refund, human approves: timeline and note reported",
+      "passed": true,
+      "failures": [],
+      "reply": "Your refund request for order 1042 has been approved.\n\n- **Refund amount:** 2,500 BDT  \n- **Refund timeline:** within 3 business days after approval  \n- **Review note:** Photo checked\n\nThe refund will be processed to the original payment method (bKash). If you have any further questions, you can reach us at support@shopnest.example (open daily 9 AM–9 PM Bangladesh time).",
+      "paused": true,
+      "tools_called": [
+        "check_refund_eligibility",
+        "create_refund_request"
+      ],
+      "llm_calls": 3,
+      "tokens": 3549,
+      "latency_s": 1.38
+    }
+  ]
+}

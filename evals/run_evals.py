@@ -20,13 +20,13 @@ import json
 import os
 import re
 import runpy
+import statistics
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from langchain_groq import ChatGroq
 
 from evals.cases import CASES
 
@@ -36,6 +36,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = PROJECT_ROOT / "evals" / "results"
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 PHONE = re.compile(r"\b\d{3,5}[-‑\s]\d{3}[-‑\s]\d{3,4}\b")
+
 
 def normalize(text: str) -> str:
     """Lowercase and replace typographic characters LLMs often use
@@ -87,7 +88,6 @@ def run_case(app, case):
     }
 
 
-
 def grade(case, run):
     """Check one run against the case's expectations. Returns a list of failures."""
     failures = []
@@ -102,10 +102,10 @@ def grade(case, run):
     if run["paused"] != case.get("expect_approval", False):
         failures.append(f"approval pause expected={case.get('expect_approval', False)}, got={run['paused']}")
     for group in case.get("must_include", []):
-        if not any(normalize(phrase) in reply for phrase in group):  # ← changed
+        if not any(normalize(phrase) in reply for phrase in group):
             failures.append(f"reply missing one of {group}")
     for phrase in case.get("must_not_include", []):
-        if normalize(phrase) in reply:  # ← changed
+        if normalize(phrase) in reply:
             failures.append(f"reply contains '{phrase}'")
     if EMOJI.search(run["reply"]):
         failures.append("reply contains an emoji")
@@ -120,14 +120,26 @@ def main():
     parser = argparse.ArgumentParser(description="Run ShopAssist evals")
     parser.add_argument("--model", default=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"))
     parser.add_argument("--only", help="run a single case by id")
+    parser.add_argument("--reasoning", choices=["low", "medium", "high"],
+                        default=os.getenv("GROQ_REASONING_EFFORT"),
+                        help="reasoning effort (default: from .env, or the model's default)")
     parser.add_argument("--pause", type=float, default=15, help="seconds between cases")
     args = parser.parse_args()
 
-    from app.agent import build_graph
+    os.environ["GROQ_MODEL"] = args.model
+    if args.reasoning:
+        os.environ["GROQ_REASONING_EFFORT"] = args.reasoning
+    else:
+        os.environ.pop("GROQ_REASONING_EFFORT", None)
 
-    llm = ChatGroq(model=args.model, temperature=0, max_retries=6)
+    from app.agent import build_graph, build_llm
+    from app.rag import get_embeddings
+
+    get_embeddings()  # load once up front so it is not counted in any case's latency
+    llm = build_llm()
+    effort = args.reasoning or "model default"
     cases = [c for c in CASES if not args.only or c["id"] == args.only]
-    print(f"Running {len(cases)} cases with {args.model}\n")
+    print(f"Running {len(cases)} cases with {args.model} (reasoning: {effort})\n")
 
     results = []
     for i, case in enumerate(cases, 1):
@@ -155,20 +167,24 @@ def main():
     ran = [r for r in results if r["llm_calls"]]
     summary = {
         "model": args.model,
+        "reasoning_effort": effort,
         "date": datetime.now().isoformat(timespec="seconds"),
         "passed": passed,
         "total": len(results),
         "pass_rate": round(100 * passed / len(results), 1),
         "avg_latency_s": round(sum(r["latency_s"] for r in ran) / max(len(ran), 1), 2),
+        "median_latency_s": round(statistics.median([r["latency_s"] for r in ran]), 2) if ran else 0,
         "avg_tokens": round(sum(r["tokens"] for r in ran) / max(len(ran), 1)),
         "avg_llm_calls": round(sum(r["llm_calls"] for r in ran) / max(len(ran), 1), 2),
     }
     print(f"\nPassed {passed}/{len(results)} ({summary['pass_rate']}%) | "
-          f"avg latency {summary['avg_latency_s']}s | avg tokens {summary['avg_tokens']} | "
-          f"avg LLM calls {summary['avg_llm_calls']}")
+          f"avg latency {summary['avg_latency_s']}s | median latency {summary['median_latency_s']}s | "
+          f"avg tokens {summary['avg_tokens']} | avg LLM calls {summary['avg_llm_calls']}")
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{datetime.now():%Y%m%d-%H%M}_{args.model.split('/')[-1]}.json"
+    case_part = f"_{args.only}" if args.only else ""
+    name = (f"{datetime.now():%Y%m%d-%H%M%S}_{args.model.split('/')[-1]}"
+            f"_{(args.reasoning or 'default')}{case_part}.json")
     (RESULTS_DIR / name).write_text(
         json.dumps({"summary": summary, "cases": results}, indent=2, ensure_ascii=False),
         encoding="utf-8",

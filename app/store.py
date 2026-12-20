@@ -133,6 +133,7 @@ def check_return_eligibility(order_id: int, reason: str) -> dict:
         "days_since_delivery": days_since_delivery,
         "refund_amount_bdt": refund_amount,
         "payment_method": order["payment_method"],
+        "refund_timeline": REFUND_TIMELINES.get(order["payment_method"]),
         "explanation": (f"Eligible: delivered {days_since_delivery} days ago "
                         f"(within {RETURN_WINDOW_DAYS} days), reason '{reason}'."),
     }
