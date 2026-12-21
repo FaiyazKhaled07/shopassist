@@ -171,13 +171,15 @@ CREATE TABLE refund_requests (
 );
 """
 
-def main():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+def main(db_path=DB_PATH):
+    random.seed(42)  # same orders on every call, even when called twice in one process
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
 
     random_orders = [random_order(i) for i in range(1001, 1041)]
     all_orders = random_orders + SCENARIO_ORDERS
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with sqlite3.connect(db_path) as conn:
         conn.executescript(SCHEMA)
         conn.executemany("INSERT INTO customers VALUES (?, ?, ?, ?, ?)", CUSTOMERS)
         conn.executemany(
@@ -188,7 +190,7 @@ def main():
         # Quick summary so we can check it worked
         n_customers = conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0]
         n_orders = conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
-        print(f"Database created: {DB_PATH}")
+        print(f"Database created: {db_path}")
         print(f"Customers: {n_customers} | Orders: {n_orders} | Today: {TODAY}")
 
         print("\nOrders by status:")
