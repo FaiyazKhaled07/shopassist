@@ -37,7 +37,7 @@ It also tracks orders, answers policy questions from the store's documents, refu
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     UI["Streamlit UI<br/>customer chat + support desk"] -->|REST| API["FastAPI backend"]
     API --> G
 
