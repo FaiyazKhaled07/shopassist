@@ -16,14 +16,30 @@ Run it (keep this terminal open):
 It listens on http://127.0.0.1:8001/mcp
 """
 
+import os
+
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
 from app.rag import get_embeddings
 from app.tools import check_refund_eligibility, lookup_order, search_policy_documents
 
 READ_ONLY_TOOLS = [lookup_order, check_refund_eligibility, search_policy_documents]
 
-mcp = FastMCP("shopnest-store", host="127.0.0.1", port=8001)
+# Locally the server only listens on 127.0.0.1. In Docker it must listen on 0.0.0.0
+# so other containers can reach it; MCP_ALLOWED_HOSTS then lists the host names
+# clients may use (protection against DNS-rebinding attacks).
+HOST = os.getenv("MCP_HOST", "127.0.0.1")
+ALLOWED_HOSTS = os.getenv("MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*").split(",")
+
+mcp = FastMCP(
+    "shopnest-store",
+    host=HOST,
+    port=8001,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=ALLOWED_HOSTS,
+    ),
+)
 
 for tool in READ_ONLY_TOOLS:
     # tool.func is the original Python function behind the LangChain tool
@@ -33,5 +49,5 @@ for tool in READ_ONLY_TOOLS:
 if __name__ == "__main__":
     print("Loading embedding model...")
     get_embeddings()  # load once at startup, not on the first customer question
-    print("ShopNest MCP server running at http://127.0.0.1:8001/mcp (Ctrl+C to stop)")
+    print(f"ShopNest MCP server running at http://{HOST}:8001/mcp (Ctrl+C to stop)")
     mcp.run(transport="streamable-http")

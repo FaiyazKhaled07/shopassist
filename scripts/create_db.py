@@ -9,6 +9,7 @@ Dates are calculated relative to TODAY, so the test scenarios
 (e.g. "delivered 2 days ago") stay correct whenever you regenerate the database.
 """
 
+import os
 import random
 import sqlite3
 from datetime import date, timedelta
@@ -18,7 +19,7 @@ from pathlib import Path
 # Settings
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "data" / "shop.db"
+DB_PATH = Path(os.getenv("SHOP_DB_PATH", PROJECT_ROOT / "data" / "shop.db"))
 
 random.seed(42)  # same "random" orders every time we run the script
 TODAY = date.today()

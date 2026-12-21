@@ -1,0 +1,71 @@
+# Start everything:   docker compose up --build
+# Customer chat + support desk:  http://localhost:8501
+# API docs:                      http://localhost:8000/docs
+
+x-app: &app
+  build: .
+  image: shopassist
+  env_file: .env
+  volumes:
+    - shopdata:/app/db
+  environment: &app-env
+    SHOP_DB_PATH: /app/db/shop.db
+
+services:
+  # One-off job: create fresh demo data (dates relative to today), then exit
+  init:
+    <<: *app
+    command: python scripts/create_db.py
+
+  # MCP server: read-only store tools, reachable only inside the Docker network
+  mcp:
+    <<: *app
+    command: python -m app.mcp_server
+    environment:
+      <<: *app-env
+      MCP_HOST: 0.0.0.0
+      MCP_ALLOWED_HOSTS: "mcp:*"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8001), 2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # API: the agent, human approvals and audit trail.
+  # One process only: conversations and pending approvals are kept in memory.
+  api:
+    <<: *app
+    command: uvicorn app.api:app --host 0.0.0.0 --port 8000
+    environment:
+      <<: *app-env
+      TOOL_SOURCE: mcp
+      MCP_SERVER_URL: http://mcp:8001/mcp
+    ports:
+      - "8000:8000"
+    depends_on:
+      mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Web UI
+  ui:
+    <<: *app
+    command: streamlit run ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+    environment:
+      <<: *app-env
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  shopdata:

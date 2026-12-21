@@ -13,13 +13,15 @@ Quick test:
     python -m app.store
 """
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "data" / "shop.db"
+# SHOP_DB_PATH lets Docker put the database on a volume shared by several containers
+DB_PATH = Path(os.getenv("SHOP_DB_PATH", PROJECT_ROOT / "data" / "shop.db"))
 
 # Policy numbers (must match data/policies/*.md)
 RETURN_WINDOW_DAYS = 7

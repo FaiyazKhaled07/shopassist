@@ -10,6 +10,7 @@ Test (with the MCP server running in another terminal):
 
 import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from langchain_core.tools import StructuredTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -17,9 +18,21 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 MCP_URL = os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
 
 
+def _run_sync(coroutine):
+    """Run async code from sync code.
+    asyncio.run() fails if an event loop is already running in this thread
+    (for example during FastAPI startup), so in that case use a helper thread."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coroutine)  # no loop running: the simple way works
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coroutine).result()
+
+
 def _make_sync(mcp_tool):
     def run(**kwargs):
-        return asyncio.run(mcp_tool.ainvoke(kwargs))
+        return _run_sync(mcp_tool.ainvoke(kwargs))
 
     return StructuredTool.from_function(
         func=run,
@@ -34,7 +47,7 @@ def load_mcp_tools() -> list:
     client = MultiServerMCPClient(
         {"shopnest": {"url": MCP_URL, "transport": "streamable_http"}}
     )
-    mcp_tools = asyncio.run(client.get_tools())
+    mcp_tools = _run_sync(client.get_tools())
     return [_make_sync(t) for t in mcp_tools]
 
 

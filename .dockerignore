@@ -1,0 +1,12 @@
+# Keep the image small and never copy secrets into it
+.env
+.venv/
+.git/
+.pytest_cache/
+**/__pycache__/
+*.pyc
+chroma_db/
+data/*.db
+evals/
+tests/
+README.md
