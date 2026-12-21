@@ -1,0 +1,55 @@
+# Continuous Integration: runs automatically on every push and pull request.
+# 1. Unit tests (fake LLM: no API keys, no Groq quota used)
+# 2. Docker image build (proves the Dockerfile still works)
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies (CPU-only PyTorch)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m pytest -v
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: tests   # only build the image if the tests passed
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Check docker-compose.yml is valid
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image (not pushed anywhere)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: shopassist:ci
